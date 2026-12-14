@@ -1,0 +1,24 @@
+# Fast offline demonstration on synthetic data (credit-decisions demo).
+# Inherits everything from default.yaml; only the values below differ.
+extends: "default.yaml"
+
+data:
+  expected_sha256: null           # synthetic file, generated on the fly
+
+models:
+  candidates:
+    logistic_regression:
+      C: [0.1, 1.0]
+    hist_gradient_boosting:
+      learning_rate: [0.1]
+      max_leaf_nodes: [15]
+      max_iter: [100]
+      min_samples_leaf: [50]
+      l2_regularization: [1.0]
+
+evaluation:
+  bootstrap_resamples: 100
+  permutation_sample_size: 2000
+
+governance:
+  min_segment_size: 100

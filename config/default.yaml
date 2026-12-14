@@ -1,0 +1,134 @@
+# Run configuration for the credit-risk Predictive Decision System.
+# Unknown keys are rejected. Values under `decision` are explicit modelling assumptions,
+# not observed Lending Club economics; see docs/METHODOLOGY.md and the sensitivity analysis.
+
+data:
+  source_url: "https://zenodo.org/records/11295916/files/LC_loans_granting_model_dataset.csv?download=1"
+  filename: "LC_loans_granting_model_dataset.csv"
+  raw_dir: "data/raw"
+  # Digest of Zenodo record 11295916, version 0.1 (167,468,415 bytes), verified 2026-12-14.
+  expected_sha256: "207d65b2712f775a91404496ab27c786ac0da6b0f977f849e6d5d8149e925acc"
+  target: "Default"
+  date_column: "issue_d"
+  date_format: "%b-%Y"          # source values look like "Dec-2015"
+  id_column: "id"
+  minimum_rows: 1000
+
+quality:
+  max_invalid_fraction: 0.01      # fail if more than 1% of a column violates a rule
+  near_constant_threshold: 0.999  # fail if a model feature's top value covers >= 99.9% of rows
+  valid_ranges:
+    revenue: [1, 100000000]
+    dti_n: [0, 998]
+    loan_amnt: [500, 40000]
+    fico_n: [300, 850]
+  sentinels:
+    dti_n: [999]                  # placeholder code in the source, treated as missing
+  allowed_categories:
+    emp_length: ["< 1 year", "1 year", "2 years", "3 years", "4 years", "5 years", "6 years",
+                 "7 years", "8 years", "9 years", "10+ years", "NI"]
+    purpose: ["car", "credit_card", "debt_consolidation", "educational", "home_improvement",
+              "house", "major_purchase", "medical", "moving", "other", "renewable_energy",
+              "small_business", "vacation", "wedding"]
+    home_ownership_n: ["MORTGAGE", "RENT", "OWN", "OTHER", "ANY", "NONE"]
+  patterns:
+    addr_state: "[A-Z]{2}"
+    zip_code: "[0-9]{3}xx"
+
+split:
+  # Last origination month in the file; the true snapshot is at or after this month, so the
+  # maturity rule below is conservative.
+  observation_end: "2018-12"
+  maturity_months: 36             # keep vintages old enough for a 36-month term to resolve
+  label_embargo_months: 36        # development outcomes must be observable at test start
+  test_fraction: 0.15             # most recent 15% of matured rows (whole months)
+  validation_fraction: 0.20       # most recent 20% of development rows (whole months)
+  validation_gap_months: 0
+  min_partition_rows: 200
+
+features:
+  # experience_c is excluded: 25 of 1,347,681 rows differ from the majority value.
+  numeric: ["revenue", "dti_n", "loan_amnt", "fico_n"]
+  categorical: ["emp_length", "purpose", "home_ownership_n", "addr_state", "zip_code"]
+  high_cardinality: ["zip_code"]  # target-encoded (cross-fitted) for tree models
+  log_transform: ["revenue", "loan_amnt"]
+  winsor_quantiles: [0.001, 0.999]
+  min_category_frequency: 20
+  geographic: ["addr_state", "zip_code"]
+  use_geographic: false           # governance decision; see docs/GOVERNANCE.md
+  # Lender-generated underwriting outputs, outcome-time fields and free text.
+  forbidden: ["int_rate", "grade", "sub_grade", "installment", "funded_amnt", "total_pymnt",
+              "recoveries", "last_pymnt_d", "loan_status", "title", "desc"]
+
+models:
+  random_state: 42
+  # Brier score after cross-fitted recalibration on validation: rewards ranking quality and
+  # the ability to produce calibrated PDs, which the decision rule depends on.
+  selection_metric: "brier_recalibrated"
+  calibration: "sigmoid"
+  refit_on_development: true
+  candidates:
+    logistic_regression:
+      C: [0.01, 0.1, 1.0]
+    hist_gradient_boosting:
+      learning_rate: [0.05, 0.1]
+      max_leaf_nodes: [15, 31]
+      max_iter: [200]
+      min_samples_leaf: [100]
+      l2_regularization: [1.0]
+    random_forest:
+      n_estimators: [200]
+      max_depth: [10]
+      min_samples_leaf: [50]
+      max_features: ["sqrt"]
+
+decision:
+  exposure_column: "loan_amnt"
+  baseline_score_column: "fico_n"
+  # Lifetime net income per dollar lent when a loan repays (interest net of funding and
+  # servicing), as a fraction of principal. Assumption.
+  margin_if_repaid_rate: 0.12
+  # Share of principal still outstanding when a default occurs. Assumption.
+  exposure_at_default_fraction: 0.70
+  # Share of the outstanding balance that is not recovered after default. Assumption.
+  loss_given_default: 0.90
+  # Interest and principal collected before a default occurs, as a fraction of principal.
+  income_before_default_rate: 0.10
+  operating_cost_per_loan_usd: 100.0
+  review_cost_per_application_usd: 50.0
+  review_capacity_fraction: 0.10
+  sensitivity:
+    margin_if_repaid_rate: [0.08, 0.12, 0.16]
+    loss_given_default: [0.75, 0.90, 1.00]
+    exposure_at_default_fraction: [0.55, 0.70, 0.85]
+
+evaluation:
+  random_state: 42
+  bootstrap_resamples: 500
+  confidence_level: 0.95
+  period_frequency: "M"
+  calibration_bins: 10
+  permutation_repeats: 3
+  permutation_sample_size: 20000
+  # Rolling-origin backtest: re-train the selected design with only the outcomes observable
+  # at each origin and evaluate on the following window (stability, not selection).
+  backtest_origins: ["2012-10", "2013-10", "2014-10", "2015-10"]
+  backtest_window_months: 3
+
+governance:
+  segment_column: "addr_state"
+  min_segment_size: 500
+  disparity_ratio_floor: 0.80
+  reason_codes_top_k: 4
+  # Neutral labels: the applicant's actual position (above/below the typical applicant, or the
+  # category) is appended at scoring time, so the text never contradicts the data.
+  reason_text:
+    fico_n: "Credit score"
+    dti_n: "Debt-to-income ratio"
+    revenue: "Annual income"
+    loan_amnt: "Requested loan amount"
+    emp_length: "Length of employment"
+    purpose: "Stated loan purpose"
+    home_ownership_n: "Housing status"
+    addr_state: "State of residence (geographic factor)"
+    zip_code: "ZIP-code area (geographic factor)"

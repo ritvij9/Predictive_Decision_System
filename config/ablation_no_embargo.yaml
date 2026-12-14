@@ -1,0 +1,8 @@
+# Leakage ablation: identical to default.yaml except that development data run right up to
+# the test window (no label embargo). Comparing its test metrics with the default run shows
+# how optimistic an evaluation becomes when training outcomes that were not yet observable
+# at decision time are allowed in. Never use this configuration to train a model for use.
+extends: "default.yaml"
+
+split:
+  label_embargo_months: 0

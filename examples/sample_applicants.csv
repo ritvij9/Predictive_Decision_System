@@ -1,0 +1,13 @@
+application_id,revenue,dti_n,loan_amnt,fico_n,emp_length,purpose,home_ownership_n,addr_state,zip_code
+APP-00001,93681.0,12.28,3025,662.5,5 years,debt_consolidation,MORTGAGE,IL,606xx
+APP-00002,33789.0,17.5,14175,680.5,NI,debt_consolidation,RENT,OH,430xx
+APP-00003,52638.0,12.72,11975,692.0,7 years,other,MORTGAGE,PA,190xx
+APP-00004,25575.0,10.47,6100,725.0,10+ years,credit_card,MORTGAGE,TX,770xx
+APP-00005,34726.0,10.47,28750,732.5,NI,debt_consolidation,MORTGAGE,TX,750xx
+APP-00006,26348.0,25.35,13900,658.5,6 years,debt_consolidation,MORTGAGE,GA,300xx
+APP-00007,58833.0,15.56,34275,674.0,3 years,debt_consolidation,OWN,CA,917xx
+APP-00008,35111.0,17.06,21050,717.5,1 year,debt_consolidation,RENT,GA,300xx
+APP-00009,75783.0,17.16,21575,638.0,6 years,debt_consolidation,MORTGAGE,PA,190xx
+APP-00010,71566.0,6.44,22700,684.0,2 years,other,RENT,NY,100xx
+APP-00011,60267.0,17.55,24000,695.0,9 years,debt_consolidation,RENT,TX,750xx
+APP-00012,18800.0,40.44,6125,735.5,NI,debt_consolidation,MORTGAGE,TX,770xx
